@@ -1,6 +1,11 @@
 # Changelog
 
-## v1.1.1 (unreleased)
+## v1.1.2
+
+- Default to StreamTrust 0.10.0 in the Action and runtime fallback. Explicit CLI pins still take precedence.
+- Refresh generated LibreChat adapters separately to opt into agents, MCP, prompts, memory and Scheduled Chats. The default suite remains chat.
+
+## v1.1.1
 
 - Default to published StreamTrust 0.6.2, including the LibreChat selected-model selector/timing fix. Keep the metadata default and runtime fallback aligned.
 - Update published-package tests and examples to 0.6.2. Existing generated adapters must be regenerated or updated separately.
