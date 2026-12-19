@@ -14,7 +14,7 @@ function environment(t) {
     GITHUB_STEP_SUMMARY: resolve(cwd, 'summary'), ST_ADAPTER: 'adapter.mjs' };
 }
 function report(code = 0, status = 'PASS') {
-  return { schemaVersion: 1, version: '0.10.0', runId: 'test-run', complete: true, exitCode: code,
+  return { schemaVersion: 1, version: '0.13.0', runId: 'test-run', complete: true, exitCode: code,
     suiteErrors: [], counts: { [status]: 1 }, results: [{ scenario: 'persistence', repetition: 1, classification: status, checks: [] }] };
 }
 function fake(reportValue, status = reportValue?.exitCode ?? 2) {
@@ -25,11 +25,11 @@ function fake(reportValue, status = reportValue?.exitCode ?? 2) {
 }
 test('default pin, numeric limits, and Node minimum', t => {
   const env = environment(t);
-  assert.equal(inputs(env).version, '0.10.0');
+  assert.equal(inputs(env).version, '0.13.0');
   assert.throws(() => inputs(env, '20.19.0'), /22 or newer/);
-  for (const version of ['^0.10.0','~0.10.0','*','next','github:other/repo','0.3','01.2.3','0.10.0; touch nope'])
+  for (const version of ['^0.13.0','~0.13.0','*','next','github:other/repo','0.3','01.2.3','0.13.0; touch nope'])
     assert.throws(() => inputs({...env, ST_VERSION: version}), /exact npm version/);
-  for (const version of ['0.10.0','1.0.0-rc.1','latest']) assert.equal(inputs({...env, ST_VERSION: version}).version, version);
+  for (const version of ['0.13.0','1.0.0-rc.1','latest']) assert.equal(inputs({...env, ST_VERSION: version}).version, version);
   for (const [key,value] of [['ST_REPETITIONS','0'],['ST_REPETITIONS','1001'],['ST_TIMEOUT_MS','99'],['ST_TIMEOUT_MS','86400001'],['ST_TIMEOUT_MS','1e3']])
     assert.throws(() => inputs({...env, [key]:value}));
   for (const [key,value] of [['ST_UPLOAD_REPORT','yes'],['ST_FAIL_ON','sometimes'],['ST_ARTIFACT_NAME','../bad']])
@@ -116,7 +116,7 @@ test('installation/process failure yields a summary and exit 2', t => {
 test('summary escapes scenario Markdown and omits sensitive evidence/errors', () => {
   const r=report(); r.results[0].scenario='<img src=x>|[secret](https://example.com)\n# bad';
   r.results[0].evidence={token:'PRIVATE_VALUE'}; r.suiteErrors=['PRIVATE_ERROR']; r.exitCode=2;
-  const counts=validateReport(r,2,'0.10.0');
+  const counts=validateReport(r,2,'0.13.0');
   const md=renderSummary({code:2,report:r,counts});
   assert.ok(!md.includes('<img')); assert.ok(!md.includes('PRIVATE_')); assert.match(md,/Suite errors: 1/);
 });
@@ -149,4 +149,42 @@ test('dependency installation is opt-in and restricted to the workspace', t => {
     () => assert.fail('should reject the install folder before running npm'));
   assert.equal(out['exit-code'], '2');
   assert.match(out.diagnostic, /inside the workspace/);
+});
+
+test('policy input is explicit, scoped to the working directory and passed as one argument', t => {
+  const env = environment(t);
+  assert.equal(inputs(env).differences, undefined);
+  const file = 'policy file.json';
+  writeFileSync(resolve(env.GITHUB_WORKSPACE, file), '[]');
+  const cfg = { ...env, ST_EXPECTED_DIFFERENCES: file };
+  for (const bad of [' ', 'missing.json', '.', 'abc\nxyz', resolve(env.GITHUB_WORKSPACE, file)])
+    assert.throws(() => inputs({ ...env, ST_EXPECTED_DIFFERENCES: bad }), /expected-differences/);
+  assert.throws(() => inputs({ ...cfg, ST_VERSION: '0.12.0' }), /0.13.0/);
+  const out = run(cfg, (cmd, args) => {
+    assert.deepEqual(args.slice(-2), ['--expected-differences', inputs(cfg).differences]);
+    return fake(report(2, 'HARNESS_ERROR'))(cmd,args);
+  });
+  assert.equal(out['harness-error-count'], '1');
+});
+
+test('declared differences retain raw failure, reason and distinct output', t => {
+  const env = environment(t);
+  const r = report(0, 'EXPECTED_DIFFERENCE');
+  const row = r.results[0];
+  const rule = { status: 'EXPECTED_DIFFERENCE', assertion: 'Hidden', reason: 'Patch | <b>test</b>' };
+  Object.assign(row, {rawClassification:'FAIL', checks:[{name:'Hidden',passed:false}],differences:[rule]});
+  assert.equal(run(env,fake(r))['exit-code'],'2');
+  env.ST_OUTPUT = 'declared';
+  env.ST_EXPECTED_DIFFERENCES = 'policy.json';
+  writeFileSync(resolve(env.GITHUB_WORKSPACE, 'policy.json'), JSON.stringify([{adapter:'Example', scenario:'persistence', assertion:rule.assertion, reason:rule.reason}]));
+  const out = run(env,fake(r));
+  assert.equal(out['expected-difference-count'],'1');
+  assert.equal(out['pass-count'],'0');
+  assert.equal(out['exit-code'],'0');
+  const md = readFileSync(env.GITHUB_STEP_SUMMARY,'utf8');
+  assert.match(md,/## StreamTrust: EXPECTED_DIFFERENCE/);
+  assert.match(md,/FAIL .*EXPECTED.*Hidden.*Patch &#124; &#60;b/);
+  assert.doesNotMatch(md,/All declared scenarios passed|<b>/);
+  for (const change of [{rawClassification:'PASS'}, {differences:[]}, {checks:[...row.checks,{name:'Saved',passed:false}]}])
+    assert.throws(()=>validateReport({...r,results:[{...row,...change}]},0,r.version));
 });

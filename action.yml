@@ -10,7 +10,10 @@ inputs:
     required: true
   version:
     description: Exact StreamTrust npm version, or explicit latest opt-in.
-    default: '0.10.0'
+    default: '0.13.0'
+  expected-differences:
+    description: Optional reviewed JSON rules file relative to working-directory (CLI 0.13.0+).
+    default: ''
   install-dependencies:
     description: Install the adapter folder's npm dependencies and its declared Playwright Chromium browser.
     default: 'false'
@@ -51,6 +54,9 @@ outputs:
   pass-count:
     description: PASS scenario executions; empty if no valid report.
     value: ${{ steps.verify.outputs.pass-count }}
+  expected-difference-count:
+    description: EXPECTED_DIFFERENCE scenario executions, separate from passes.
+    value: ${{ steps.verify.outputs.expected-difference-count }}
   fail-count:
     description: FAIL scenario executions; empty if no valid report.
     value: ${{ steps.verify.outputs.fail-count }}
@@ -86,6 +92,7 @@ runs:
       env:
         ST_ACTION_PATH: ${{ github.action_path }}
         ST_INSTALL_DEPENDENCIES: ${{ inputs.install-dependencies }}
+        ST_EXPECTED_DIFFERENCES: ${{ inputs.expected-differences }}
         ST_ADAPTER: ${{ inputs.adapter }}
         ST_VERSION: ${{ inputs.version }}
         ST_WORKING_DIRECTORY: ${{ inputs.working-directory }}

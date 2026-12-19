@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, resolve, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const statuses = ['PASS', 'FAIL', 'UNSUPPORTED', 'HARNESS_ERROR'];
+const statuses = ['PASS', 'EXPECTED_DIFFERENCE', 'FAIL', 'UNSUPPORTED', 'HARNESS_ERROR'];
 const exactVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/;
 const clean = value => String(value).replace(/[&<>|`\[\]*_\\\r\n\x00-\x1f\x7f]/g,
   c => `&#${c.charCodeAt(0)};`).slice(0, 500);
@@ -16,9 +16,9 @@ const object = value => value !== null && typeof value === 'object' && !Array.is
 export function inputs(env, nodeVersion = process.versions.node) {
   if (Number(nodeVersion.split('.')[0]) < 22) throw new Error('StreamTrust requires Node.js 22 or newer. Set node-version: "22" (or newer).');
   const get = (key, fallback) => env[`ST_${key}`] ?? fallback;
-  const version = get('VERSION', '0.10.0');
+  const version = get('VERSION', '0.13.0');
   // "latest" is an explicit, documented opt-in; no other tags/ranges/specifiers.
-  if (!exactVersion.test(version) && version !== 'latest') throw new Error('version must be an exact npm version (for example 0.10.0); only explicit latest is also allowed. Ranges are rejected.');
+  if (!exactVersion.test(version) && version !== 'latest') throw new Error('version must be an exact npm version (for example 0.13.0); only explicit latest is also allowed. Ranges are rejected.');
   const policy = get('FAIL_ON', 'failures');
   if (!['failures', 'errors', 'never'].includes(policy)) throw new Error('fail-on must be failures, errors, or never.');
   const install = get('INSTALL_DEPENDENCIES', 'false');
@@ -33,6 +33,22 @@ export function inputs(env, nodeVersion = process.versions.node) {
   const output = get('OUTPUT', 'reports/streamtrust');
   if (!nonempty(working) || !nonempty(output) || /[\r\n\0]/.test(working + output)) throw new Error('working-directory and output must be nonempty single-line paths.');
   const cwd = realpathSync(resolve(env.GITHUB_WORKSPACE || process.cwd(), working));
+  const file = get('EXPECTED_DIFFERENCES', '');
+  let differences;
+  if (file !== '') {
+    if (!nonempty(file) || /[\r\n\0]/.test(file) || isAbsolute(file))
+      throw new Error('expected-differences must be a relative, single-line JSON file path.');
+    if (version !== 'latest' && /^0\.(?:[0-9]|1[0-2])\./.test(version))
+      throw new Error('expected-differences requires StreamTrust 0.13.0 or newer.');
+    try {
+      differences = realpathSync(resolve(cwd, file));
+      const rel = relative(cwd, differences);
+      if (rel.startsWith(`..${sep}`) || isAbsolute(rel) || !lstatSync(differences).isFile())
+        throw new Error();
+    } catch {
+      throw new Error('expected-differences must point to an existing file inside working-directory.');
+    }
+  }
   const directory = resolve(cwd, output);
   // upload-artifact interprets globs: do not let paths turn into upload patterns.
   if (/[!*?\[\]{}]/.test(directory)) throw new Error('output path cannot contain artifact glob characters.');
@@ -49,7 +65,7 @@ export function inputs(env, nodeVersion = process.versions.node) {
     if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < min || Number(value) > max) throw new Error(`${key.toLowerCase().replaceAll('_', '-')} must be ${min}-${max}.`);
     return value;
   };
-  return { version, policy, install: install === 'true', cwd, directory, adapter: resolve(cwd, adapter),
+  return { version, policy, differences, install: install === 'true', cwd, directory, adapter: resolve(cwd, adapter),
     repetitions: integer('REPETITIONS', '3', 1, 1000), timeout: integer('TIMEOUT_MS', '300000', 100, 86400000) };
 }
 
@@ -63,6 +79,16 @@ export function validateReport(report, code, version) {
   for (const row of report.results) {
     if (!object(row) || !nonempty(row.scenario) || !Number.isInteger(row.repetition) || row.repetition < 1 ||
         !statuses.includes(row.classification) || !Array.isArray(row.checks)) throw new Error('Invalid scenario row in report.json.');
+    if (row.classification === 'EXPECTED_DIFFERENCE') {
+      const rules = row.differences;
+      const failed = row.checks.filter(c => c?.passed === false);
+      if (row.rawClassification !== 'FAIL' || !Array.isArray(rules) || !rules.length ||
+          rules.length !== failed.length || row.checks.some(c => !nonempty(c?.name) || typeof c.passed !== 'boolean') ||
+          new Set(row.checks.map(c => c.name)).size !== row.checks.length ||
+          rules.some(d => d?.status !== 'EXPECTED_DIFFERENCE' || !nonempty(d.reason)) ||
+          failed.some(c => !rules.some(d => d.assertion === c.name)))
+        throw new Error('Expected difference does not match raw failures in report.json.');
+    }
     actual[row.classification]++;
   }
   for (const [key, value] of Object.entries(report.counts)) {
@@ -75,14 +101,24 @@ export function validateReport(report, code, version) {
 }
 
 export function renderSummary({ code, report, counts, diagnostic, version }) {
-  const meaning = ['All declared scenarios passed.', 'Failed or unsupported checks.', 'Setup, timeout, or harness error.'][code];
-  let md = `## StreamTrust: ${['PASS', 'FAIL / UNSUPPORTED', 'HARNESS ERROR'][code]}\n\nStreamTrust version: ${clean(report?.version ?? version ?? 'not run')}\n\nExit code **${code}**: ${meaning}\n\n`;
+  const differences = counts?.EXPECTED_DIFFERENCE > 0;
+  const meaning = [differences ? 'Only passes and declared differences.' : 'All declared scenarios passed.', 'Failed or unsupported checks.', 'Setup, timeout, or harness error.'][code];
+  let md = `## StreamTrust: ${[differences ? 'EXPECTED_DIFFERENCE' : 'PASS', 'FAIL / UNSUPPORTED', 'HARNESS ERROR'][code]}\n\nStreamTrust version: ${clean(report?.version ?? version ?? 'not run')}\n\nExit code **${code}**: ${meaning}\n\n`;
   if (diagnostic) md += `${clean(diagnostic)}\n\n`;
   if (!report) return md + 'No valid report from this invocation. Counts are unavailable.\n';
-  md += `| PASS | FAIL | UNSUPPORTED | HARNESS_ERROR |\n|---:|---:|---:|---:|\n| ${statuses.map(s => counts[s]).join(' | ')} |\n\n`;
+  md += `| ${statuses.join(' | ')} |\n|---:|---:|---:|---:|---:|\n| ${statuses.map(s => counts[s]).join(' | ')} |\n\n`;
   md += '| Scenario | Repetition | Result |\n|---|---:|---|\n';
   for (const row of report.results.slice(0, 500)) md += `| ${clean(row.scenario)} | ${row.repetition} | ${row.classification} |\n`;
   if (report.results.length > 500) md += '\nTable limited to 500 rows; full results are in the artifact.\n';
+  const notes = [];
+  for (const row of report.results) {
+    if (!Array.isArray(row.differences)) continue;
+    for (const d of row.differences) {
+      if (notes.length >= 100) break;
+      notes.push(`| ${clean(row.scenario)} #${row.repetition} | ${clean(row.rawClassification)} | ${clean(d?.status)} | ${clean(d?.assertion)} | ${clean(d?.reason)} |`);
+    }
+  }
+  if (notes.length) md += '\n### Policy details (first 100)\n\n| Scenario | Raw | Decision | Assertion | Reason |\n|---|---|---|---|---|\n' + notes.join('\n') + '\n';
   if (report.adapter === 'adapter initialization' && report.suiteErrors.length) md += '\nAdapter initialization failed. Check the adapter path, its imports and setup; see report.json for details.\n';
   if (report.suiteErrors.length) md += `\nSuite errors: ${report.suiteErrors.length}. Inspect report.json in the artifact for details.\n`;
   return md + '\nCounts are scenario executions, not individual assertions. Raw evidence, metadata, and error strings are omitted from this summary.\n';
@@ -132,7 +168,8 @@ export function run(env = process.env, execute = executeNpx) {
     // No shell, eval, or interpolated command string. Every argument stays one argument.
     const child = execute('npx', ['--yes', `streamtrust@${config.version}`, 'verify',
       '--adapter', config.adapter, '--output', config.directory,
-      '--repetitions', config.repetitions, '--timeout-ms', config.timeout], {
+      '--repetitions', config.repetitions, '--timeout-ms', config.timeout,
+      ...(config.differences ? ['--expected-differences', config.differences] : [])], {
       cwd: config.cwd, env: { ...env, npm_config_ignore_scripts: 'true', npm_config_audit: 'false', npm_config_fund: 'false' },
       stdio: 'inherit', shell: false,
     });
@@ -147,6 +184,8 @@ export function run(env = process.env, execute = executeNpx) {
     try { report = JSON.parse(readFileSync(resolve(config.directory, 'report.json'), 'utf8')); }
     catch { throw new Error('report.json is missing or invalid JSON for this invocation.'); }
     counts = validateReport(report, code, config.version);
+    if (counts.EXPECTED_DIFFERENCE && !config.differences)
+      throw new Error('Unexpected difference verdict without an explicit rules file.');
   } catch (error) {
     diagnostic = config ? (error.message.startsWith('ENOENT') ? 'report.json is missing for this invocation.' : error.message) :
       (error.code ? 'Cannot access working-directory or output; check the configured paths.' : error.message);
@@ -157,6 +196,7 @@ export function run(env = process.env, execute = executeNpx) {
   const outputs = {
     diagnostic: diagnostic ? clean(diagnostic) : '',
     'exit-code': String(code), 'report-path': report ? resolve(config.directory, 'report.json') : '',
+    'expected-difference-count': counts ? String(counts.EXPECTED_DIFFERENCE) : '',
     'pass-count': counts ? String(counts.PASS) : '', 'fail-count': counts ? String(counts.FAIL) : '',
     'unsupported-count': counts ? String(counts.UNSUPPORTED) : '', 'harness-error-count': counts ? String(counts.HARNESS_ERROR) : '',
     'upload-path': uploadPath,
