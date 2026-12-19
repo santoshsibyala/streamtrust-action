@@ -2,11 +2,11 @@
 
 Run StreamTrust checks against your streaming application's trusted adapter, see results in the job summary, and retain diagnostic reports. This composite action wraps the published CLI without changing its checks or report format.
 
-Action v1.1.2 defaults to StreamTrust CLI 0.10.0. To keep using an older CLI, set the version input explicitly.
+Action v1.2.0 defaults to StreamTrust CLI 0.13.0. To keep using an older CLI, set the version input explicitly.
 
 **Compatibility:** The Action supports Ubuntu and macOS. On Windows it exits before Node setup.
 
-**Versioning:** `v1` receives compatible Action updates; breaking changes go to `v2`. Pin `@v1.1.2` for the exact Action release; the CLI version is selected separately with `version`.
+**Versioning:** `v1` receives compatible Action updates; breaking changes go to `v2`. Pin `@v1.2.0` for the exact Action release; the CLI version is selected separately with `version`.
 
 ## Quick start
 
@@ -20,7 +20,7 @@ After checking out your repository, installing your app/adapter dependencies and
     artifact-name: streamtrust-report
 ```
 
-The default CLI pin is **0.10.0**. You need an adapter that maps your application's UI/API and authoritative saved state. `npx --yes streamtrust@0.10.0 init` generates a runnable HTTP/SSE teaching example; it initially tests a bundled demo. See the [StreamTrust adapter guide](https://github.com/santoshsibyala/streamtrust#connect-your-application). Available presets are `http`, `librechat`, `vercel-ai`, `nextchat`, and `open-webui`. The browser presets require the dependencies and setup in their package guides; set `install-dependencies: true` to install the generated adapter dependencies and Chromium. Prepare the application as described in its preset guide.
+The default CLI pin is **0.13.0**. You need an adapter that maps your application's UI/API and authoritative saved state. `npx --yes streamtrust@0.13.0 init` generates a runnable HTTP/SSE teaching example; it initially tests a bundled demo. See the [StreamTrust adapter guide](https://github.com/santoshsibyala/streamtrust#connect-your-application). Available presets are `http`, `librechat`, `vercel-ai`, `nextchat`, `open-webui`, and `ragflow`. The browser presets require the dependencies and setup in their package guides; set `install-dependencies: true` to install the generated adapter dependencies and Chromium. Prepare the application as described in its preset guide.
 
 ## Full workflow
 
@@ -66,7 +66,7 @@ jobs:
         uses: santoshsibyala/streamtrust-action@v1
         with:
           adapter: ./streamtrust/adapter.mjs
-          version: '0.10.0'
+          version: '0.13.0'
           output: reports/streamtrust
           repetitions: '3'
           timeout-ms: '300000'
@@ -80,7 +80,26 @@ For a monorepo, set `working-directory: apps/chat`; both `adapter` and `output` 
 
 ## LibreChat upgrades
 
-Generate a fresh adapter with `npx --yes streamtrust@0.10.0 init integration --preset librechat`. A newer CLI alone does not upgrade a generated adapter. Use Node 24 and a clean, built checkout. Follow the [preset setup](https://github.com/santoshsibyala/streamtrust/tree/v0.10.0/examples/librechat) for dependencies and revision selection. Chat is the default. Set `STREAMTRUST_LIBRECHAT_SUITES=all` for the 26 checks on v0.8.9.
+Generate a fresh adapter with `npx --yes streamtrust@0.13.0 init integration --preset librechat`. A newer CLI alone does not upgrade a generated adapter. Use Node 24 and a clean, built checkout. Follow the [preset setup](https://github.com/santoshsibyala/streamtrust/tree/v0.13.0/examples/librechat) for dependencies and revision selection. Chat is the default. Set `STREAMTRUST_LIBRECHAT_SUITES=all` for the 31 checks on v0.8.9.
+
+## Intentional changes in patched builds
+
+Start with a normal run. Review [the rule file example](https://github.com/santoshsibyala/streamtrust/blob/v0.13.0/examples/librechat/README.md#intentional-differences-in-patched-builds) before enabling this option. After preparing the checkout and adapter, supply the file explicitly.
+
+```yaml
+- uses: santoshsibyala/streamtrust-action@v1.2.0
+  with:
+    adapter: ./integration/adapter.mjs
+    expected-differences: ./differences.json
+    node-version: '24'
+    timeout-ms: '900000'
+  env:
+    STREAMTRUST_LIBRECHAT_ROOT: ${{ github.workspace }}/LibreChat
+    STREAMTRUST_LIBRECHAT_COMMIT: current
+    STREAMTRUST_LIBRECHAT_SUITES: memory
+```
+
+Only exact declared failures receive EXPECTED_DIFFERENCE. Under the default gate an outdated rule (UNEXPECTED_PASS) or an unlisted failure still blocks CI. Missing assertions or invalid files produce exit 2. Summaries include assertion names and reasons. Keep rules free of private information and review changes alongside the patch. A different cause of the same assertion failure can also match.
 
 ## Inputs
 
@@ -88,7 +107,8 @@ Generate a fresh adapter with `npx --yes streamtrust@0.10.0 init integration --p
 |---|---|---|
 | `adapter` | Required | Trusted adapter path, relative to working-directory; spaces and shell metacharacters remain literal filename characters. |
 | `install-dependencies` | `false` | Run npm install in the trusted adapter folder if a package.json exists, then install Chromium with system dependencies when Playwright is declared. Installation can execute npm lifecycle scripts. |
-| `version` | `0.10.0` | Exact npm SemVer, including prereleases. Ranges, URLs and arbitrary tags are rejected. Explicit `latest` is allowed as an opt-in to a nonreproducible version; prefer an exact pin. |
+| `expected-differences` | empty | Optional JSON policy path inside `working-directory`. Requires CLI 0.13.0+. |
+| `version` | `0.13.0` | Exact npm SemVer, including prereleases. Ranges, URLs and arbitrary tags are rejected. Explicit `latest` is allowed as an opt-in to a nonreproducible version; prefer an exact pin. |
 | `working-directory` | `.` | Existing directory, relative to the workflow workspace. |
 | `output` | `reports/streamtrust` | New or empty directory inside working-directory; no symlink components, line breaks or artifact glob characters. |
 | `repetitions` | `3` | Integer 1-1000. |
@@ -104,6 +124,7 @@ Generate a fresh adapter with `npx --yes streamtrust@0.10.0 init integration --p
 |---|---|
 | `exit-code` | Effective verifier result: `0`, `1`, or `2`, independent of fail-on. |
 | `report-path` | Absolute path to validated report.json; empty if missing/invalid or validation prevented execution. |
+| `expected-difference-count` | Scenario executions with only declared differences. Excluded from pass-count. |
 | `pass-count` | Number of PASS scenario executions. |
 | `fail-count` | Number of FAIL scenario executions. |
 | `unsupported-count` | Number of UNSUPPORTED scenario executions. |
@@ -113,8 +134,8 @@ Counts come from report.json, defaulting absent categories to zero for a valid r
 
 | Exit | Meaning |
 |---|---|
-| 0 | Every declared scenario passed. |
-| 1 | Failed assertions or explicitly unsupported scenarios. |
+| 0 | All runs passed or had only declared differences. |
+| 1 | Unexpected failures, stale rules or unsupported scenarios. |
 | 2 | Setup, timeout, harness/cleanup error, invalid input, npm execution failure, or missing/invalid/inconsistent report. |
 
 `fail-on` changes the final verification gate only. It does not suppress failures from GitHub infrastructure, setup-node, artifact uploads, cancellation or missing tooling. An invalid `fail-on` fails closed. A cancelled job may stop before outputs or uploads are produced. Use step-level `continue-on-error: true` only if you also intend to tolerate those operational failures.
@@ -123,7 +144,7 @@ Counts come from report.json, defaulting absent categories to zero for a valid r
 
 The CLI writes `report.json`, `junit.xml`, `report.md` and `index.html`. The artifact contains the report directory's non-hidden files and is retained for seven days. Adapter-created evidence files may also be included. Upload is skipped if input validation fails; if npm fails before producing reports, there may be nothing to upload. Malformed report files remain available for diagnosis when generated in this invocation.
 
-The job summary shows the CLI version, exit-code meaning, counts and a scenario/repetition/status table (up to 500 rows). Scenario text is escaped. Raw evidence, metadata, individual check names and raw suite errors are omitted. The full report supplies those details.
+The job summary shows the CLI version, exit-code meaning, counts and a scenario/repetition/status table (up to 500 rows). Scenario text is escaped. The first 100 policy decisions show the original verdict, assertion and reason. Raw evidence, metadata and raw suite errors are omitted. The full report supplies those details.
 
 ![Successful Ubuntu and macOS tests with a StreamTrust job summary](docs/github-tests.png)
 
@@ -148,4 +169,4 @@ node --test test/*.test.mjs
 node test/integration.mjs
 ```
 
-The integration script downloads/runs published `streamtrust@0.10.0` in an isolated temporary consumer. GitHub workflows additionally exercise composite step wiring and artifact delivery. See [RELEASING.md](RELEASING.md) for exact hosted test and publishing steps.
+The integration script downloads/runs published `streamtrust@0.13.0` in an isolated temporary consumer. GitHub workflows additionally exercise composite step wiring and artifact delivery. See [RELEASING.md](RELEASING.md) for exact hosted test and publishing steps.

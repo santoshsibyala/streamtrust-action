@@ -1,8 +1,8 @@
 # Review and release instructions
 
-## v1.1.2 release gate
+## v1.2.0 release gate
 
-Confirm `npm view streamtrust@0.10.0 version` returns `0.10.0`. Run the existing Action tests on the release branch/PR and the manual expected-failure workflow (expected-failure red, assert-failed-job green). After review and merge, create annotated `v1.1.2` on the merge commit and move only `v1` to that commit. Use `release-notes-v1.1.2.md` for the release, not the full changelog. The owner selects Publish to Marketplace. Do not treat local tests as hosted platform validation.
+Confirm `npm view streamtrust@0.13.0 version` returns `0.13.0`. Run the existing Action tests on the release branch/PR and the manual expected-failure workflow (expected-failure red, assert-failed-job green). After review and merge, create annotated `v1.2.0` on the merge commit and move only `v1` to that commit. Use `release-notes-v1.2.0.md` for the release, not the full changelog. The owner selects Publish to Marketplace. Do not treat local tests as hosted platform validation.
 
 ## v1.1.0 dependency and release order
 

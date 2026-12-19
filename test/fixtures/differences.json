@@ -1,0 +1,8 @@
+[
+  {
+    "adapter": "Action negative control",
+    "scenario": "persistence",
+    "assertion": "Deliberately false assertion",
+    "reason": "Synthetic policy test"
+  }
+]
