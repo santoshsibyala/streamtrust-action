@@ -1,6 +1,12 @@
 # Changelog
 
-## v1.2.0 (unreleased)
+## v1.2.1
+
+- Default to StreamTrust 0.14.0. Explicit CLI pins still take precedence.
+- Add a RAGFlow v1.1.0 workflow that checks single and repeated, out-of-order citations after regeneration and reload.
+- To pick up the multi-citation scenario contributed by @IMaLLinn, run `npx --yes streamtrust@0.14.0 init ragflow` in a fresh directory and port any local adapter changes. Updating the Action alone leaves existing generated files unchanged.
+
+## v1.2.0
 
 - Default to StreamTrust 0.13.0. Explicit older CLI pins remain supported without a policy.
 - Accept an optional `expected-differences` JSON file inside the working directory. Report matching cases separately through `expected-difference-count` and the job summary.

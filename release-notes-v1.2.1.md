@@ -1,0 +1,3 @@
+- Default to StreamTrust 0.14.0. Explicit CLI pins still take precedence.
+- Add a RAGFlow v1.1.0 workflow that checks single and repeated, out-of-order citations after regeneration and reload.
+- To pick up the multi-citation scenario contributed by @IMaLLinn, run `npx --yes streamtrust@0.14.0 init ragflow` in a fresh directory and port any local adapter changes. Updating the Action alone leaves existing generated files unchanged.
