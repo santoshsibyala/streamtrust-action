@@ -1,0 +1,2 @@
+- Default to StreamTrust CLI 0.19.0. Existing explicit version pins still take precedence.
+- The Action verifies one build per invocation. Run [comparison and history commands](https://github.com/santoshsibyala/streamtrust/tree/v0.19.0#compare-two-application-versions) separately on saved reports. Regression policies are opt-in.
