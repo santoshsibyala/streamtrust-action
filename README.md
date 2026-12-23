@@ -2,11 +2,13 @@
 
 Run StreamTrust checks against your streaming application's trusted adapter, see results in the job summary, and retain diagnostic reports. This composite action wraps the published CLI without changing its checks or report format.
 
-Action v1.2.1 defaults to StreamTrust CLI 0.14.0. To keep using an older CLI, set the version input explicitly.
+Action v1.2.2 defaults to StreamTrust CLI 0.16.0. To keep using an older CLI, set the version input explicitly.
+
+To compare two application versions, run the Action once per build with distinct output directories and artifact names. Collect both reports, then run the [CLI comparison](https://github.com/santoshsibyala/streamtrust/tree/v0.16.0#compare-two-application-versions) in a separate step even if verification failed. Keep the original verification statuses.
 
 **Compatibility:** The Action supports Ubuntu and macOS. On Windows it exits before Node setup.
 
-**Versioning:** `v1` receives compatible Action updates; breaking changes go to `v2`. Pin `@v1.2.1` for the exact Action release; the CLI version is selected separately with `version`.
+**Versioning:** `v1` receives compatible Action updates; breaking changes go to `v2`. Pin `@v1.2.2` for the exact Action release; the CLI version is selected separately with `version`.
 
 ## Quick start
 
@@ -20,7 +22,7 @@ After checking out your repository, installing your app/adapter dependencies and
     artifact-name: streamtrust-report
 ```
 
-The default CLI pin is **0.14.0**. You need an adapter that maps your application's UI/API and authoritative saved state. `npx --yes streamtrust@0.14.0 init` generates a runnable HTTP/SSE teaching example; it initially tests a bundled demo. See the [StreamTrust adapter guide](https://github.com/santoshsibyala/streamtrust#connect-your-application). Available presets are `http`, `librechat`, `vercel-ai`, `nextchat`, `open-webui`, and `ragflow`. The browser presets require the dependencies and setup in their package guides; set `install-dependencies: true` to install the generated adapter dependencies and Chromium. Prepare the application as described in its preset guide.
+The default CLI pin is **0.16.0**. You need an adapter that maps your application's UI/API and authoritative saved state. `npx --yes streamtrust@0.16.0 init` generates a runnable HTTP/SSE teaching example; it initially tests a bundled demo. See the [StreamTrust adapter guide](https://github.com/santoshsibyala/streamtrust#connect-your-application). Available presets are `http`, `librechat`, `vercel-ai`, `nextchat`, `open-webui`, and `ragflow`. The browser presets require the dependencies and setup in their package guides; set `install-dependencies: true` to install the generated adapter dependencies and Chromium. Prepare the application as described in its preset guide.
 
 ## Full workflow
 
@@ -66,7 +68,7 @@ jobs:
         uses: santoshsibyala/streamtrust-action@v1
         with:
           adapter: ./streamtrust/adapter.mjs
-          version: '0.14.0'
+          version: '0.16.0'
           output: reports/streamtrust
           repetitions: '3'
           timeout-ms: '300000'
@@ -80,11 +82,11 @@ For a monorepo, set `working-directory: apps/chat`; both `adapter` and `output` 
 
 ## RAGFlow citation checks
 
-Use Ubuntu with Docker Compose, Node 22 and a clean RAGFlow v1.1.0 checkout at `upstream` as described in the [preset guide](https://github.com/santoshsibyala/streamtrust/tree/v0.14.0/examples/ragflow). Generate a fresh adapter to test both single citations and repeated, out-of-order citations after regeneration and reload. Keep any customizations in your old adapter until you have ported them.
+Use Ubuntu with Docker Compose, Node 22 and a clean RAGFlow v1.1.0 checkout at `upstream` as described in the [preset guide](https://github.com/santoshsibyala/streamtrust/tree/v0.16.0/examples/ragflow). Generate a fresh adapter to test both single citations and repeated, out-of-order citations after regeneration and reload. Keep any customizations in your old adapter until you have ported them.
 
 ```yaml
-- run: npx --yes streamtrust@0.14.0 init ragflow
-- uses: santoshsibyala/streamtrust-action@v1.2.1
+- run: npx --yes streamtrust@0.16.0 init ragflow
+- uses: santoshsibyala/streamtrust-action@v1.2.2
   env:
     STREAMTRUST_RAGFLOW_ROOT: ${{ github.workspace }}/upstream
   with:
@@ -97,14 +99,14 @@ Use Ubuntu with Docker Compose, Node 22 and a clean RAGFlow v1.1.0 checkout at `
 
 ## LibreChat upgrades
 
-Generate a fresh adapter with `npx --yes streamtrust@0.14.0 init integration --preset librechat`. A newer CLI alone does not upgrade a generated adapter. Use Node 24 and a clean, built checkout. Follow the [preset setup](https://github.com/santoshsibyala/streamtrust/tree/v0.14.0/examples/librechat) for dependencies and revision selection. Chat is the default. Set `STREAMTRUST_LIBRECHAT_SUITES=all` for the 31 checks on v0.8.9.
+Generate a fresh adapter with `npx --yes streamtrust@0.16.0 init integration --preset librechat`. A newer CLI alone does not upgrade a generated adapter. Use Node 24 and a clean, built checkout. Follow the [preset setup](https://github.com/santoshsibyala/streamtrust/tree/v0.16.0/examples/librechat) for dependencies and revision selection. Chat is the default. Set `STREAMTRUST_LIBRECHAT_SUITES=all` for the 31 checks on v0.8.9.
 
 ## Intentional changes in patched builds
 
-Start with a normal run. Review [the rule file example](https://github.com/santoshsibyala/streamtrust/blob/v0.14.0/examples/librechat/README.md#intentional-differences-in-patched-builds) before enabling this option. After preparing the checkout and adapter, supply the file explicitly.
+Start with a normal run. Review [the rule file example](https://github.com/santoshsibyala/streamtrust/blob/v0.16.0/examples/librechat/README.md#intentional-differences-in-patched-builds) before enabling this option. After preparing the checkout and adapter, supply the file explicitly.
 
 ```yaml
-- uses: santoshsibyala/streamtrust-action@v1.2.1
+- uses: santoshsibyala/streamtrust-action@v1.2.2
   with:
     adapter: ./integration/adapter.mjs
     expected-differences: ./differences.json
@@ -125,7 +127,7 @@ Only exact declared failures receive EXPECTED_DIFFERENCE. Under the default gate
 | `adapter` | Required | Trusted adapter path, relative to working-directory; spaces and shell metacharacters remain literal filename characters. |
 | `install-dependencies` | `false` | Run npm install in the trusted adapter folder if a package.json exists, then install Chromium with system dependencies when Playwright is declared. Installation can execute npm lifecycle scripts. |
 | `expected-differences` | empty | Optional JSON policy path inside `working-directory`. Requires CLI 0.13.0+. |
-| `version` | `0.14.0` | Exact npm SemVer, including prereleases. Ranges, URLs and arbitrary tags are rejected. Explicit `latest` is allowed as an opt-in to a nonreproducible version; prefer an exact pin. |
+| `version` | `0.16.0` | Exact npm SemVer, including prereleases. Ranges, URLs and arbitrary tags are rejected. Explicit `latest` is allowed as an opt-in to a nonreproducible version; prefer an exact pin. |
 | `working-directory` | `.` | Existing directory, relative to the workflow workspace. |
 | `output` | `reports/streamtrust` | New or empty directory inside working-directory; no symlink components, line breaks or artifact glob characters. |
 | `repetitions` | `3` | Integer 1-1000. |
@@ -186,4 +188,4 @@ node --test test/*.test.mjs
 node test/integration.mjs
 ```
 
-The integration script downloads/runs published `streamtrust@0.14.0` in an isolated temporary consumer. GitHub workflows additionally exercise composite step wiring and artifact delivery. See [RELEASING.md](RELEASING.md) for exact hosted test and publishing steps.
+The integration script downloads/runs published `streamtrust@0.16.0` in an isolated temporary consumer. GitHub workflows additionally exercise composite step wiring and artifact delivery. See [RELEASING.md](RELEASING.md) for exact hosted test and publishing steps.
