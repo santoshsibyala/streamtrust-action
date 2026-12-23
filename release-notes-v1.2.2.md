@@ -1,0 +1,2 @@
+- Default to StreamTrust CLI 0.16.0. Explicit CLI pins still take precedence.
+- The Action continues to verify one build per invocation. To compare two builds, retain both reports and run the [CLI comparison](https://github.com/santoshsibyala/streamtrust/tree/v0.16.0#compare-two-application-versions) in a separate step.
