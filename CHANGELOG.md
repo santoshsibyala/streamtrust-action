@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.4
+
+- Default to StreamTrust CLI 0.20.0. Explicit version pins continue to take precedence.
+- The [Cherry Studio preset](https://github.com/santoshsibyala/streamtrust/tree/v0.20.0/examples/cherry-studio) checks desktop recovery and assistant switching on macOS Apple silicon with a separately installed v2.2.12 app. Existing adapters remain unchanged.
+- Bound retries for transient artifact downloads in the Action test workflow.
+
 ## v1.2.3
 
 - Default to StreamTrust CLI 0.19.0. Existing explicit version pins still take precedence.
