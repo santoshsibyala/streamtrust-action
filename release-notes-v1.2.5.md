@@ -1,0 +1,2 @@
+- Default to StreamTrust CLI 0.20.1. Explicit CLI version pins still take precedence.
+- The [Cherry Studio preset](https://github.com/santoshsibyala/streamtrust/tree/v0.20.1/examples/cherry-studio) checks the interrupted turn and restart warning after forced termination. Partial text retention is recorded separately. Generate a fresh adapter to pick up the change.
