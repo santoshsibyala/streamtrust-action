@@ -22,7 +22,7 @@ jobs:
       - name: Verify real npm integration summaries
         if: runner.os == 'Linux'
         run: node test/integration.mjs
-      - run: npx --yes streamtrust@0.20.1 init .test-consumer
+      - run: npx --yes streamtrust@0.21.0 init .test-consumer
         env:
           npm_config_ignore_scripts: 'true'
       - name: Exercise exact policy match
@@ -60,7 +60,7 @@ jobs:
           test "$COUNT" = 9
           test -f "$REPORT"
           # GITHUB_STEP_SUMMARY is per-step; the unit tests assert its actual content.
-          node -e "const r=JSON.parse(require('fs').readFileSync(process.env.REPORT));if(r.exitCode!==0 || r.version!=='0.20.1')process.exit(1)"
+          node -e "const r=JSON.parse(require('fs').readFileSync(process.env.REPORT));if(r.exitCode!==0 || r.version!=='0.21.0')process.exit(1)"
       # Allow time for a newly uploaded artifact to appear. The last attempt is required.
       - name: Download uploaded pass artifact (attempt 1/3)
         id: download1
@@ -168,7 +168,7 @@ jobs:
         uses: ./
         with:
           adapter: test/fixtures/fail.mjs
-          version: '^0.20.1'
+          version: '^0.21.0'
           upload-report: 'false'
       - name: Shell metacharacters are a literal adapter filename
         id: injection
@@ -258,7 +258,7 @@ jobs:
           persist-credentials: false
       - run: npx --yes --package=yarn@1.22.22 -- yarn install --frozen-lockfile --ignore-scripts
         working-directory: upstream
-      - run: npx --yes streamtrust@0.20.1 init nextchat
+      - run: npx --yes streamtrust@0.21.0 init nextchat
       - uses: ./
         id: verify
         with:
@@ -289,7 +289,7 @@ jobs:
           ref: 43ee1ef65c11b15f6979c7a487fed7cc47a3da98
           path: upstream
           persist-credentials: false
-      - run: npx --yes streamtrust@0.20.1 init ragflow
+      - run: npx --yes streamtrust@0.21.0 init ragflow
       - uses: ./
         id: verify
         with:
@@ -307,7 +307,7 @@ jobs:
           node <<'NODE'
           const assert = require('node:assert/strict');
           const report = JSON.parse(require('node:fs').readFileSync(process.env.REPORT));
-          assert.equal(report.version, '0.20.1');
+          assert.equal(report.version, '0.21.0');
           assert.equal(report.exitCode, 0);
           assert.equal(report.results.length, 6);
           for (const name of ['citation.regenerate-reload', 'citation.multi-regenerate-reload']) {

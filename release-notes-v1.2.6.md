@@ -1,0 +1,3 @@
+- Default to StreamTrust CLI 0.21.0. Explicit CLI version pins still take precedence.
+- Generate a fresh [Cherry Studio adapter](https://github.com/santoshsibyala/streamtrust/tree/v0.21.0/examples/cherry-studio) to check orderly quit while text is arriving and with two active topics.
+- The [LibreChat preset](https://github.com/santoshsibyala/streamtrust/tree/v0.21.0/examples/librechat) supports the pinned v0.9.0-rc1 checkout. The default checkout is unchanged.

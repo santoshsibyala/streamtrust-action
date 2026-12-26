@@ -10,7 +10,7 @@ inputs:
     required: true
   version:
     description: Exact StreamTrust npm version, or explicit latest opt-in.
-    default: '0.20.1'
+    default: '0.21.0'
   expected-differences:
     description: Optional reviewed JSON rules file relative to working-directory (CLI 0.13.0+).
     default: ''
