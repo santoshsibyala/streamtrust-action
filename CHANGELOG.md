@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.7
+
+- Default to StreamTrust CLI 0.21.1. Explicit CLI version pins still take precedence.
+- Generate a fresh [Cherry Studio adapter](https://github.com/santoshsibyala/streamtrust/tree/v0.21.1/examples/cherry-studio) for the early-quit check. It verifies the first visible text on disk before restart and on disk and screen after reopening.
+
 ## v1.2.6
 
 - Default to StreamTrust CLI 0.21.0. Explicit CLI version pins still take precedence.
